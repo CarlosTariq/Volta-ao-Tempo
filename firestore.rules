@@ -1,0 +1,190 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidWallet(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'btcAddress',
+          'networkMode',
+          'fiatBalanceBrl',
+          'btcBalance',
+          'totalInvestedBrl',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'btcAddress',
+          'networkMode',
+          'fiatBalanceBrl',
+          'btcBalance',
+          'totalInvestedBrl',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.btcAddress is string
+        && data.btcAddress.size() >= 42
+        && data.btcAddress.size() <= 62
+        && data.btcAddress.matches('^bc1q[a-z0-9]{38,58}$')
+        && data.networkMode is string
+        && data.networkMode.size() >= 1
+        && data.networkMode.size() <= 40
+        && (data.fiatBalanceBrl is int || data.fiatBalanceBrl is float)
+        && data.fiatBalanceBrl >= 0
+        && data.fiatBalanceBrl <= 1000000000
+        && (data.btcBalance is int || data.btcBalance is float)
+        && data.btcBalance >= 0
+        && data.btcBalance <= 21000000
+        && (data.totalInvestedBrl is int || data.totalInvestedBrl is float)
+        && data.totalInvestedBrl >= 0
+        && data.totalInvestedBrl <= 1000000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'type',
+          'btcAmount',
+          'fiatAmountBrl',
+          'btcPriceBrl',
+          'btcPriceUsd',
+          'executionMode',
+          'referenceDate',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'type',
+          'btcAmount',
+          'fiatAmountBrl',
+          'btcPriceBrl',
+          'btcPriceUsd',
+          'executionMode',
+          'referenceDate',
+          'createdAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.type is string
+        && data.type.size() >= 3
+        && data.type.size() <= 10
+        && data.type.matches('^(BUY|SELL|DEPOSIT)$')
+        && (data.btcAmount is int || data.btcAmount is float)
+        && data.btcAmount >= 0
+        && data.btcAmount <= 21000000
+        && (data.fiatAmountBrl is int || data.fiatAmountBrl is float)
+        && data.fiatAmountBrl > 0
+        && data.fiatAmountBrl <= 1000000000
+        && (data.btcPriceBrl is int || data.btcPriceBrl is float)
+        && data.btcPriceBrl >= 0
+        && data.btcPriceBrl <= 1000000000
+        && (data.btcPriceUsd is int || data.btcPriceUsd is float)
+        && data.btcPriceUsd >= 0
+        && data.btcPriceUsd <= 1000000000
+        && data.executionMode is string
+        && data.executionMode.size() >= 4
+        && data.executionMode.size() <= 15
+        && data.executionMode.matches('^(LIVE|HISTORICAL)$')
+        && data.referenceDate is string
+        && data.referenceDate.size() == 10
+        && data.referenceDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.createdAt is timestamp;
+    }
+
+    match /wallets/{walletId} {
+      allow get: if isVerified()
+        && isValidId(walletId)
+        && walletId == request.auth.uid
+        && (resource == null || existing().ownerId == request.auth.uid);
+
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(walletId)
+        && walletId == request.auth.uid
+        && isValidWallet(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(walletId)
+        && walletId == request.auth.uid
+        && existing().ownerId == request.auth.uid
+        && isValidWallet(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().btcAddress == existing().btcAddress
+        && incoming().networkMode == existing().networkMode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fiatBalanceBrl',
+            'btcBalance',
+            'totalInvestedBrl',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if false;
+
+      match /transactions/{txId} {
+        allow get: if isVerified()
+          && isValidId(walletId)
+          && isValidId(txId)
+          && walletId == request.auth.uid
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isVerified()
+          && walletId == request.auth.uid
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isValidId(walletId)
+          && isValidId(txId)
+          && walletId == request.auth.uid
+          && isValidTransaction(incoming())
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/wallets/$(walletId)).data.ownerId == request.auth.uid;
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

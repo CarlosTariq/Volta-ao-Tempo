@@ -1,0 +1,140 @@
+{
+  "entities": {
+    "Wallet": {
+      "title": "Wallet",
+      "description": "Carteira Bitcoin simulada pertencente a um usuário autenticado.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID do usuário dono da carteira.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "btcAddress": {
+          "type": "string",
+          "description": "Endereço Bech32 simulado da carteira Bitcoin.",
+          "minLength": 42,
+          "maxLength": 62,
+          "pattern": "^bc1q[a-z0-9]{38,58}$"
+        },
+        "networkMode": {
+          "type": "string",
+          "description": "Identificador do ambiente simulado da carteira.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "fiatBalanceBrl": {
+          "type": "number",
+          "description": "Saldo simulado disponível em BRL."
+        },
+        "btcBalance": {
+          "type": "number",
+          "description": "Saldo acumulado de BTC na carteira."
+        },
+        "totalInvestedBrl": {
+          "type": "number",
+          "description": "Custo acumulado em BRL das posições em BTC."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor na criação da carteira."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor na última atualização."
+        }
+      },
+      "required": [
+        "ownerId",
+        "btcAddress",
+        "networkMode",
+        "fiatBalanceBrl",
+        "btcBalance",
+        "totalInvestedBrl",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Registro imutável de compra, venda ou depósito simulado na carteira.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID do usuário dono da transação.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["BUY", "SELL", "DEPOSIT"],
+          "minLength": 3,
+          "maxLength": 10,
+          "pattern": "^(BUY|SELL|DEPOSIT)$"
+        },
+        "btcAmount": {
+          "type": "number",
+          "description": "Quantidade de BTC movimentada."
+        },
+        "fiatAmountBrl": {
+          "type": "number",
+          "description": "Valor total em BRL."
+        },
+        "btcPriceBrl": {
+          "type": "number",
+          "description": "Cotação unitária do BTC em BRL no momento da operação."
+        },
+        "btcPriceUsd": {
+          "type": "number",
+          "description": "Cotação unitária do BTC em USD no momento da operação."
+        },
+        "executionMode": {
+          "type": "string",
+          "enum": ["LIVE", "HISTORICAL"],
+          "minLength": 4,
+          "maxLength": 15,
+          "pattern": "^(LIVE|HISTORICAL)$"
+        },
+        "referenceDate": {
+          "type": "string",
+          "description": "Data de referência da cotação (YYYY-MM-DD).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor na criação da transação."
+        }
+      },
+      "required": [
+        "ownerId",
+        "type",
+        "btcAmount",
+        "fiatAmountBrl",
+        "btcPriceBrl",
+        "btcPriceUsd",
+        "executionMode",
+        "referenceDate",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/wallets/{walletId}": {
+      "schema": {"$ref": "#/entities/Wallet"},
+      "description": "Carteira Bitcoin individual indexada pelo UID do usuário."
+    },
+    "/wallets/{walletId}/transactions/{txId}": {
+      "schema": {"$ref": "#/entities/WalletTransaction"},
+      "description": "Histórico imutável de operações da carteira."
+    }
+  }
+}
